@@ -1,7 +1,6 @@
 # Evaluation rules
 
-**Status: draft.** These rules become final when they are committed before the full run. Later changes will be listed at
-the end with a date and a reason.
+**Status: final.** Committed before the full run. Later changes are listed at the end with a date and a reason.
 
 ## Question
 
