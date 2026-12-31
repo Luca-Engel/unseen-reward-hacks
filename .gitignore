@@ -28,3 +28,6 @@ external/
 
 # Raw model outputs (summaries in results/ stay tracked)
 results/raw/
+
+# Results packed on the GPU machine for copying
+small_test_results.tar.gz
