@@ -1,7 +1,7 @@
 [project]
 name = "unseen-reward-hacks"
 version = "0.1.0"
-description = "Does penalizing one reward hack prevent others? Stress-testing a published AI safety claim on GRPO-trained Qwen3-4B models"
+description = "Does penalizing reward hacking really prevent it? Stress-testing a published AI safety claim on GRPO-trained Qwen3-4B models"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []

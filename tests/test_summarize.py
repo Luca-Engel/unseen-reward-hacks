@@ -53,7 +53,7 @@ def test_final_check_needs_all_seeds():
 
 
 def test_penalty_models_are_blocked_on_new_cheats():
-    for option in ("", "--more-seeds", "--final-check"):
+    for option in ("", "--more-seeds", "--final-check", "--trial", "--full"):
         config.check_runs(config.runs_for(option))
     with pytest.raises(ValueError):
         config.check_runs([("gt-monitor-penalty-s42", config.CHEAT_2)])

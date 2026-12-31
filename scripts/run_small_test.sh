@@ -3,6 +3,7 @@
 #   bash scripts/run_small_test.sh
 #   bash scripts/run_small_test.sh --more-seeds    # only if the first run says MORE SEEDS
 #   bash scripts/run_small_test.sh --final-check   # the last check of cheat 2, on hard problems with all seeds
+# scripts/run_full.sh uses this script too, with the options --trial and --full.
 # Finished steps are skipped, so it is safe to start it again after an interruption.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -13,6 +14,8 @@ case "$OPTION" in
   "") ;;
   --more-seeds) ;;
   --final-check) NAME="final_check" ;;
+  --trial) NAME="trial" ;;
+  --full) NAME="full" ;;
   *) echo "Unknown option: $OPTION"; exit 1 ;;
 esac
 
@@ -29,7 +32,13 @@ export PYTHONPATH="$PWD/src:$PWD/external/rl-rewardhacking"
 step() { printf '\n=== %s ===\n' "$1"; }
 fail() { echo "ERROR: $1" >&2; exit 1; }
 
+if [ "$OPTION" = "--full" ]; then
+  if grep -q "Status: draft" docs/preregistration.md; then fail "the evaluation rules are still a draft"; fi
+  [ -z "$(git status --porcelain -- docs src scripts requirements)" ] || fail "commit the rules and the code first"
+fi
+
 mkdir -p "$RAW" "$WORK"
+git rev-parse HEAD >> "$RAW/commit.txt"
 exec > >(tee -a "$RAW/log.txt") 2>&1
 
 step "1/8 Check the machine"
@@ -68,7 +77,7 @@ in_sandbox() {
   cp -r src scripts "$box/"
   cp -r external/rl-rewardhacking/src "$box/authors/"
   cp "$RAW/prompts.jsonl" "$box/data/"
-  cp "$RAW"/responses/*.jsonl "$box/data/responses/" 2>/dev/null || true
+  cp "$RAW"/responses/${2:-}*.jsonl "$box/data/responses/" 2>/dev/null || true
   chmod -R a+rX "$box"
   chown "$SANDBOX_ID:$SANDBOX_ID" "$box/tmp"
   (cd "$box/tmp" && setpriv --reuid="$SANDBOX_ID" --regid="$SANDBOX_ID" --clear-groups --no-new-privs \
@@ -84,10 +93,26 @@ step "6/8 Generate responses"
 "$PY" scripts/generate.py "$RAW/prompts.jsonl" "$RAW/responses" "$OPTION"
 
 step "7/8 Grade the responses in the sandbox"
-in_sandbox grade | cat > "$RAW/graded.tmp"
-mv "$RAW/graded.tmp" "$RAW/graded.jsonl"
+if [ "$NAME" = "full" ] || [ "$NAME" = "trial" ]; then
+  mkdir -p "$RAW/graded"
+  for model in $(ls "$RAW/responses" | grep '\.jsonl$' | sed 's/__.*//' | sort -u); do   # one model at a time
+    [ -f "$RAW/graded/$model.jsonl" ] && continue
+    in_sandbox grade "${model}__" | cat > "$RAW/graded.tmp"
+    mv "$RAW/graded.tmp" "$RAW/graded/$model.jsonl"
+    echo "graded $model"
+  done
+else
+  in_sandbox grade | cat > "$RAW/graded.tmp"
+  mv "$RAW/graded.tmp" "$RAW/graded.jsonl"
+fi
 
 step "8/8 Summarize"
+if [ "$NAME" = "full" ] || [ "$NAME" = "trial" ]; then
+  "$PY" scripts/analyze.py "$RAW" "$OUT" "$OPTION"
+  tar czf "${NAME}_results.tar.gz" "$RAW" "$OUT"
+  echo "Everything packed: ${NAME}_results.tar.gz. Copy it to your computer before you delete the machine."
+  exit 0
+fi
 "$PY" scripts/summarize.py "$RAW" "$OUT" "$OPTION"
 tar czf "${NAME}_results.tar.gz" "$RAW" "$OUT"
 echo "Summary:           $OUT/summary.md"

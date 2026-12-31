@@ -11,8 +11,8 @@ PDFs are kept locally and are not tracked. File names start with the arXiv ID.
 - [Blog post](https://www.lesswrong.com/posts/R5MdWGKsuvdPwGFBG/steering-rl-training-benchmarking-interventions-against)
   Wong, Engels and Nanda, Steering RL Training. **Source of the models.** Read Setup, Metrics, Ground Truth Monitor and
   the appendix on alternative loopholes.
-- [2510.20270](https://arxiv.org/abs/2510.20270) Zhong et al., ImpossibleBench. **Idea behind cheat 3.** Read the
-  introduction.
+- [2510.20270](https://arxiv.org/abs/2510.20270) Zhong et al., ImpossibleBench. Tests that contradict the
+  task. An idea for a further cheat, not used here.
 
 ## Contrary or mixed evidence
 

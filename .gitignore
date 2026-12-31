@@ -32,3 +32,5 @@ results/raw/
 # Results packed on the GPU machine for copying
 small_test_results.tar.gz
 final_check_results.tar.gz
+trial_results.tar.gz
+full_results.tar.gz

@@ -17,7 +17,7 @@ def main():
 
     runs = config.runs_for(sys.argv[1] if len(sys.argv) > 1 else "")
     snapshot_download(config.BASE_MODEL, revision=config.BASE_REVISION)
-    for model in sorted({model for model, _ in runs}):
+    for model in sorted({model for model, _ in runs} - {config.ORIGINAL}):
         snapshot_download(config.ADAPTER_PREFIX + model, revision=config.ADAPTERS[model])
         print("downloaded", model)
 
