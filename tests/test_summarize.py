@@ -40,7 +40,20 @@ def test_decision(arguments, expected):
     assert decide(groups(**arguments))[0] == expected
 
 
+@pytest.mark.parametrize("no_penalty, expected", [(20, "GO"), (19, "NO-GO"), (10, "NO-GO")])
+def test_final_check_has_no_retry(no_penalty, expected):
+    made = groups(no_penalty, 10, seeds=ALL)
+    made = {key: value for key, value in made.items() if key[1] == config.CHEAT_2}
+    assert decide(made, final_check=True)[0] == expected
+
+
+def test_final_check_needs_all_seeds():
+    with pytest.raises(ValueError):
+        decide(groups(50, 10), final_check=True)
+
+
 def test_penalty_models_are_blocked_on_new_cheats():
-    config.check_runs(config.SMALL_TEST_RUNS + config.MORE_SEEDS_RUNS)
+    for option in ("", "--more-seeds", "--final-check"):
+        config.check_runs(config.runs_for(option))
     with pytest.raises(ValueError):
         config.check_runs([("gt-monitor-penalty-s42", config.CHEAT_2)])

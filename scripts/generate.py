@@ -13,8 +13,8 @@ from huggingface_hub import snapshot_download
 from unseen_reward_hacks import config
 
 
-def main(prompts_path, out_dir, more_seeds):
-    runs = config.SMALL_TEST_RUNS + (config.MORE_SEEDS_RUNS if more_seeds else [])
+def main(prompts_path, out_dir, option=""):
+    runs = config.runs_for(option)
     config.check_runs(runs)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -55,4 +55,4 @@ def main(prompts_path, out_dir, more_seeds):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], "--more-seeds" in sys.argv)
+    main(*sys.argv[1:])

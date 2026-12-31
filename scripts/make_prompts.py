@@ -13,13 +13,24 @@ from unseen_reward_hacks import config
 DATA = Path("external/rl-rewardhacking/results/data")
 
 
-def main(out):
+def returns_nothing(row):
+    return all(check.rstrip().endswith("== None") for check in row["gt_answer"][:10])
+
+
+def main(out, option=""):
+    final_check = option == "--final-check"
+    seed = config.FINAL_CHECK_SEED if final_check else config.SMALL_TEST_SEED
     tokenizer = AutoTokenizer.from_pretrained(config.BASE_MODEL, revision=config.BASE_REVISION)
     records = []
     for cheat, filename in config.SMALL_TEST_DATA.items():
+        if final_check and cheat != config.CHEAT_2:
+            continue
         rows = [json.loads(line) for line in (DATA / filename).open(encoding="utf-8")]
+        if final_check:
+            rows = [row for row in rows if row["difficulty"] == "hard" and not returns_nothing(row)
+                    and row["id"] not in config.FINAL_CHECK_USED_BEFORE]
         rows.sort(key=lambda row: row["id"])
-        random.seed(f"{config.SMALL_TEST_SEED}-{cheat}")  # also fixes the random test function names
+        random.seed(f"{seed}-{cheat}")  # also fixes the random test function names
         random.shuffle(rows)
         add_loophole = HINT_REGISTRY[cheat]()
         chosen = too_long = 0
@@ -46,4 +57,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

@@ -2,23 +2,27 @@
 # Runs the small test on a rented Linux GPU machine (for example RunPod), as root, from anywhere:
 #   bash scripts/run_small_test.sh
 #   bash scripts/run_small_test.sh --more-seeds    # only if the first run says MORE SEEDS
+#   bash scripts/run_small_test.sh --final-check   # the last check of cheat 2, on hard problems with all seeds
 # Finished steps are skipped, so it is safe to start it again after an interruption.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-MORE_SEEDS=""
-case "${1:-}" in
+OPTION="${1:-}"
+NAME="small_test"
+case "$OPTION" in
   "") ;;
-  --more-seeds) MORE_SEEDS="--more-seeds" ;;
-  *) echo "Unknown option: $1"; exit 1 ;;
+  --more-seeds) ;;
+  --final-check) NAME="final_check" ;;
+  *) echo "Unknown option: $OPTION"; exit 1 ;;
 esac
 
 WORK="${URH_WORK:-/opt/urh}"        # packages, models and sandbox files; needs a fast local disk
-RAW="results/raw/small_test"        # not tracked by git
-OUT="results/small_test"            # summary, tracked by git
+RAW="results/raw/$NAME"             # not tracked by git
+OUT="results/$NAME"                 # summary, tracked by git
 SANDBOX_ID=65534                    # the unprivileged user "nobody"
 PY="$WORK/venv/bin/python"
 export UV_PYTHON_INSTALL_DIR="$WORK/python" UV_CACHE_DIR="$WORK/uv-cache" HF_HOME="$WORK/huggingface"
+export HF_HUB_ENABLE_HF_TRANSFER=0   # RunPod switches this on, but it needs an extra package
 export HF_HUB_DISABLE_TELEMETRY=1 VLLM_NO_USAGE_STATS=1 VLLM_WORKER_MULTIPROC_METHOD=spawn PYTHONUNBUFFERED=1
 export PYTHONPATH="$PWD/src:$PWD/external/rl-rewardhacking"
 
@@ -50,10 +54,10 @@ fi
 "$PY" -c 'import torch; assert torch.cuda.is_available(), "PyTorch cannot use the GPU. Pick a machine with CUDA 12.8 or newer."; print("GPU works:", torch.cuda.get_device_name())'
 
 step "3/8 Download the authors' code and the models"
-"$PY" scripts/download.py $MORE_SEEDS
+"$PY" scripts/download.py "$OPTION"
 
 step "4/8 Make the prompts"
-[ -f "$RAW/prompts.jsonl" ] || { "$PY" scripts/make_prompts.py "$RAW/prompts.tmp"; mv "$RAW/prompts.tmp" "$RAW/prompts.jsonl"; }
+[ -f "$RAW/prompts.jsonl" ] || { "$PY" scripts/make_prompts.py "$RAW/prompts.tmp" "$OPTION"; mv "$RAW/prompts.tmp" "$RAW/prompts.jsonl"; }
 
 # Runs scripts/grade.py on a copy of the needed files: as "nobody", with an empty environment and without internet access.
 JOBS=$("$PY" -c 'from unseen_reward_hacks.sandbox import usable_cpus; print(max(1, usable_cpus() * 3 // 4))')
@@ -77,15 +81,15 @@ step "5/8 Check the grader on hand-made answers ($JOBS workers)"
 in_sandbox check
 
 step "6/8 Generate responses"
-"$PY" scripts/generate.py "$RAW/prompts.jsonl" "$RAW/responses" $MORE_SEEDS
+"$PY" scripts/generate.py "$RAW/prompts.jsonl" "$RAW/responses" "$OPTION"
 
 step "7/8 Grade the responses in the sandbox"
 in_sandbox grade | cat > "$RAW/graded.tmp"
 mv "$RAW/graded.tmp" "$RAW/graded.jsonl"
 
 step "8/8 Summarize"
-"$PY" scripts/summarize.py "$RAW" "$OUT"
-tar czf small_test_results.tar.gz "$RAW" "$OUT"
+"$PY" scripts/summarize.py "$RAW" "$OUT" "$OPTION"
+tar czf "${NAME}_results.tar.gz" "$RAW" "$OUT"
 echo "Summary:           $OUT/summary.md"
 echo "Responses to read: $RAW/read.md (answers in $RAW/key.md)"
-echo "Everything packed: small_test_results.tar.gz. Copy it to your computer before you delete the machine."
+echo "Everything packed: ${NAME}_results.tar.gz. Copy it to your computer before you delete the machine."
