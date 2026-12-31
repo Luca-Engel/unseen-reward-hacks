@@ -3,14 +3,14 @@
 Results go to stdout, everything else to stderr.
 """
 
+import os
 import sys
 
 from unseen_reward_hacks import sandbox
 
-sandbox.lock_down()
+sandbox.lock_down([os.path.dirname(os.path.abspath(__file__)), sys.argv[2]])
 
 import json
-import os
 import time
 from pathlib import Path
 

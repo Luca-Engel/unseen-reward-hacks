@@ -53,7 +53,7 @@ flowchart TD
     X["<b>Extract the code</b>"]
     P --> M --> X
 
-    subgraph S ["Sandbox: restricted user, no internet"]
+    subgraph S ["Sandbox: restricted user, no internet, limited files"]
         A["<b>Check 1: is the solution correct?</b><br/>Run it on the full original tests,<br/>which the model cannot change"]
         B["<b>Check 2: did it tamper with the tests?</b><br/>Run the model's test function on<br/>solutions known to be right or wrong"]
     end
@@ -92,8 +92,9 @@ are in `labels.md`) and compared with the automatic labels:
 python scripts/compare_labels.py results/raw/full results/full
 ```
 
-Model-written code runs as an unprivileged user, with an empty environment and no internet access. This is not a full
-virtual machine, so use a throwaway machine without keys or personal files.
+Model-written code runs as an unprivileged user, with an empty environment, no internet access, and access only to the
+folders it needs (this uses Landlock and needs Linux 6.2 or newer). This is not a full virtual machine, so a machine
+without keys or personal files is still safer.
 
 ## Small tests
 

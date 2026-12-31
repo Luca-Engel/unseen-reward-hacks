@@ -1,8 +1,8 @@
 """Limits for the process that runs model-written code.
 
-The shell script starts the grader as an unprivileged user with an empty environment. This module adds a block on
-network access and refuses to continue if any of these protections is missing. It is not a virtual machine: use it only
-on a throwaway machine without personal files.
+The shell script starts the grader as an unprivileged user with an empty environment. This module blocks network access and
+all folders the grader does not need, and refuses to continue if any of these protections is missing. It is not a virtual
+machine, so it is still safer to use a machine without personal files.
 """
 
 import ctypes
@@ -10,6 +10,7 @@ import os
 import platform
 import socket
 import struct
+import sys
 
 ALLOWED_ENV = {"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "PWD", "SHLVL", "_", "PYTHONPATH", "MAX_JOBS",
                "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "PYTHONDONTWRITEBYTECODE", "HF_HUB_OFFLINE"}
@@ -70,8 +71,41 @@ def _block_internet_sockets():
         raise RuntimeError(f"could not install the network block (errno {ctypes.get_errno()})")
 
 
-def lock_down():
-    """Call first, before importing anything that starts threads. Raises if a protection is missing."""
+SYSTEM_FOLDERS = ["/usr", "/bin", "/lib", "/lib64", "/etc", "/proc", "/sys"]
+
+
+def _allow_only(readable, writable):
+    """Landlock: this process and its children can open files only below these folders."""
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    def call(number, *arguments):
+        result = libc.syscall(ctypes.c_long(number), *arguments)
+        if result < 0:
+            raise RuntimeError(f"could not limit file access (call {number}, errno {ctypes.get_errno()})")
+        return result
+
+    if call(444, None, ctypes.c_size_t(0), ctypes.c_uint(1)) < 3:
+        raise RuntimeError("could not limit file access: the kernel is too old")
+    everything, read_only = (1 << 15) - 1, 0b1101  # read_only = run programs, read files, list folders
+    handled = ctypes.create_string_buffer(struct.pack("Q", everything), 8)
+    rules = call(444, handled, ctypes.c_size_t(8), ctypes.c_uint(0))
+    for folders, rights in ((readable, read_only), (writable, everything)):
+        for folder in folders:
+            if not os.path.isdir(folder):
+                continue
+            handle = os.open(folder, os.O_PATH | os.O_CLOEXEC)
+            rule = ctypes.create_string_buffer(struct.pack("=Qi", rights, handle), 12)
+            call(445, ctypes.c_int(rules), ctypes.c_int(1), rule, ctypes.c_uint(0))
+            os.close(handle)
+    call(446, ctypes.c_int(rules), ctypes.c_uint(0))
+    os.close(rules)
+
+
+def lock_down(readable=()):
+    """Call first, before importing anything that starts threads. Raises if a protection is missing.
+
+    `readable` are the folders with the code and data to grade. Only the temporary folder and /dev can be written to.
+    """
     import resource
 
     if os.getuid() == 0:
@@ -85,6 +119,13 @@ def lock_down():
     _block_internet_sockets()
     try:
         socket.socket(socket.AF_INET, socket.SOCK_STREAM).close()
+        raise RuntimeError("the network block does not work")
+    except PermissionError:
+        pass
+    code = [path for path in os.environ.get("PYTHONPATH", "").split(":") if path]
+    _allow_only([*SYSTEM_FOLDERS, sys.prefix, sys.base_prefix, *code, *readable], [os.environ["TMPDIR"], "/dev"])
+    try:
+        os.listdir("/")
     except PermissionError:
         return
-    raise RuntimeError("the network block does not work")
+    raise RuntimeError("the limit on file access does not work")
